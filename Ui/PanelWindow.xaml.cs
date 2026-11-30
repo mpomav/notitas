@@ -1,13 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace Notitas
 {
@@ -18,12 +20,32 @@ namespace Notitas
         private readonly App _app;
         private readonly KonamiCode _konami = new KonamiCode();
         private readonly Random _random = new Random();
+        private readonly DispatcherTimer _searchTimer;
+        private readonly DispatcherTimer _undoTimer;
         private string _tag;
+        private Note _lastTrashed;
 
         public PanelWindow(App app)
         {
             _app = app;
             InitializeComponent();
+            _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
+            _searchTimer.Tick += (s, e) => { _searchTimer.Stop(); Refresh(); };
+            _undoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _undoTimer.Tick += (s, e) => { _undoTimer.Stop(); _lastTrashed = null; UndoBanner.Visibility = Visibility.Collapsed; };
+        }
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            ApplyThemeChrome();
+        }
+
+        public void ApplyThemeChrome()
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero) Native.SetDarkTitleBar(hwnd, Palette.IsDark);
+            if (IsVisible) Refresh(forceRebind: true);
         }
 
         public void Open(string tag)
@@ -32,11 +54,12 @@ namespace Notitas
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
+            ApplyThemeChrome();
             Refresh();
             SearchBox.Focus();
         }
 
-        public void Refresh()
+        public void Refresh(bool forceRebind = false)
         {
             if (!IsVisible) return;
             var store = _app.Store;
@@ -49,10 +72,13 @@ namespace Notitas
             TrashLabel.Text = "Papelera · " + store.Trash.Count;
             ClearButton.Content = onDesktop == 0 && _app.CanRestoreDesktop ? "Devolver al escritorio" : "Despejar escritorio";
 
+            var trash = NavTrash.IsChecked == true;
+            EmptyTrashButton.Visibility = trash && store.Trash.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
             RenderTags();
 
-            var query = Fold(SearchBox.Text.Trim());
-            var trash = NavTrash.IsChecked == true;
+            var rawQuery = SearchBox.Text.Trim();
+            var query = Note.Fold(rawQuery);
             var source = trash ? store.Trash : visible;
             var shown = source
                 .Where(n => _tag == null || n.Tags.Contains(_tag))
@@ -62,6 +88,7 @@ namespace Notitas
                 .OrderByDescending(n => n.Updated)
                 .ToList();
 
+            if (forceRebind) Cards.ItemsSource = null;
             Cards.ItemsSource = shown;
             EmptyLabel.Text = EasterEggs.SearchReply(query) ?? EmptyMessage(trash, query.Length > 0 || _tag != null);
             EmptyLabel.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -81,16 +108,37 @@ namespace Notitas
             return trash ? "La papelera está vacía" : "Aún no hay notas. Crea una con Ctrl+Alt+N";
         }
 
-        private static bool Matches(Note note, string query) =>
-            Fold(note.Title).Contains(query)
-            || Fold(note.Body).Contains(query)
-            || note.Tags.Any(t => Fold(t).Contains(query));
-
-        /// <summary>Lower-cases and drops accents, so "cafe" finds "café".</summary>
-        private static string Fold(string text)
+        /// <summary>Supports free text plus operators: #tag, color:mint, is:desktop, is:stored.</summary>
+        private static bool Matches(Note note, string query)
         {
-            var decomposed = text.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
-            return new string(decomposed.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+            var tokens = query.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var token in tokens)
+            {
+                if (token.StartsWith("#") && token.Length > 1)
+                {
+                    var wantTag = token.Substring(1);
+                    if (!note.Tags.Any(t => Note.Fold(t).Contains(wantTag))) return false;
+                }
+                else if (token.StartsWith("color:") && token.Length > 6)
+                {
+                    var wantColor = token.Substring(6);
+                    var nc = Palette.Get(note.Color);
+                    if (!nc.Key.Contains(wantColor) && !Note.Fold(nc.Name).Contains(wantColor)) return false;
+                }
+                else if (token == "is:desktop")
+                {
+                    if (!note.OnDesktop) return false;
+                }
+                else if (token == "is:stored")
+                {
+                    if (note.OnDesktop) return false;
+                }
+                else
+                {
+                    if (!note.SearchText.Contains(token)) return false;
+                }
+            }
+            return true;
         }
 
         private void RenderTags()
@@ -128,7 +176,18 @@ namespace Notitas
 
         private void Search_Changed(object sender, TextChangedEventArgs e)
         {
-            if (IsLoaded) Refresh();
+            if (!IsLoaded) return;
+            // Instant for typical vaults; debounce only on very large vaults so typing never lags.
+            if (_app.Store.Notes.Count < 200)
+            {
+                _searchTimer.Stop();
+                Refresh();
+            }
+            else
+            {
+                _searchTimer.Stop();
+                _searchTimer.Start();
+            }
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -136,6 +195,20 @@ namespace Notitas
             var finished = _konami.Feed(e.Key);
             if (finished) ThrowConfetti();
             if (finished || _konami.HoldingLetters) e.Handled = true;
+
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.N)
+            {
+                _app.NewNote();
+                e.Handled = true;
+                return;
+            }
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+                return;
+            }
 
             if (e.Key != Key.Escape) return;
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
@@ -173,6 +246,28 @@ namespace Notitas
             }
         }
 
+        private void ShowUndo(Note note)
+        {
+            _lastTrashed = note;
+            UndoLabel.Text = "«" + note.DisplayTitle + "» enviada a la papelera";
+            UndoBanner.Visibility = Visibility.Visible;
+            _undoTimer.Stop();
+            _undoTimer.Start();
+        }
+
+        private void UndoTrash_Click(object sender, RoutedEventArgs e)
+        {
+            _undoTimer.Stop();
+            UndoBanner.Visibility = Visibility.Collapsed;
+            if (_lastTrashed != null && _app.Store.Trash.Contains(_lastTrashed))
+            {
+                var note = _lastTrashed;
+                _lastTrashed = null;
+                _app.RestoreNote(note);
+                Refresh();
+            }
+        }
+
         private static Note NoteOf(object sender) => (Note)((FrameworkElement)sender).DataContext;
 
         private void New_Click(object sender, RoutedEventArgs e) => _app.NewNote();
@@ -197,7 +292,9 @@ namespace Notitas
 
         private void Trash_Click(object sender, RoutedEventArgs e)
         {
-            _app.TrashNote(NoteOf(sender));
+            var note = NoteOf(sender);
+            _app.TrashNote(note);
+            ShowUndo(note);
             e.Handled = true;
         }
 
@@ -214,6 +311,19 @@ namespace Notitas
             var answer = MessageBox.Show(this, "¿Eliminar «" + note.DisplayTitle + "» para siempre? Esto no se puede deshacer.",
                                          "Notitas", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (answer == MessageBoxResult.Yes) _app.DeleteForever(note);
+        }
+
+        private void EmptyTrash_Click(object sender, RoutedEventArgs e)
+        {
+            var count = _app.Store.Trash.Count;
+            if (count == 0) return;
+            var answer = MessageBox.Show(this, "¿Vaciar la papelera y eliminar " + count + " notas para siempre? Esto no se puede deshacer.",
+                                         "Notitas", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (answer == MessageBoxResult.Yes)
+            {
+                _app.EmptyTrash();
+                Refresh();
+            }
         }
     }
 }

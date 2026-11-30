@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -20,6 +22,7 @@ namespace Notitas
         private const string PinOn = "";
 
         private static readonly TimeSpan RainbowWindow = TimeSpan.FromSeconds(30);
+        private static readonly Regex UrlPattern = new Regex(@"https?://[^\s<>""')]+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private readonly App _app;
         private readonly HashSet<string> _triedColors = new HashSet<string>();
@@ -39,6 +42,7 @@ namespace Notitas
             BodyBox.Tag = EasterEggs.BodyHint(DateTime.Now);
             Width = note.Width;
             Topmost = note.Topmost;
+            Opacity = note.Opacity;
             ApplyColor();
             ApplyPin();
             ApplyCollapsed();
@@ -63,6 +67,14 @@ namespace Notitas
         {
             Topmost = true;
             Topmost = Note.Topmost;
+        }
+
+        public void ApplyTheme()
+        {
+            ApplyColor();
+            Swatches.ItemsSource = null;
+            Swatches.ItemsSource = Palette.All;
+            RenderTags();
         }
 
         public void FocusForTyping()
@@ -105,6 +117,7 @@ namespace Notitas
 
         protected override void OnClosed(EventArgs e)
         {
+            if (_hwnd != IntPtr.Zero) HwndSource.FromHwnd(_hwnd)?.RemoveHook(WndProc);
             Note.PropertyChanged -= OnNoteChanged;
             base.OnClosed(e);
         }
@@ -144,6 +157,7 @@ namespace Notitas
                 case nameof(Note.Tags): RenderTags(); break;
                 case nameof(Note.Collapsed): ApplyCollapsed(); break;
                 case nameof(Note.Topmost): Topmost = Note.Topmost; ApplyPin(); break;
+                case nameof(Note.Opacity): Opacity = Note.Opacity; break;
             }
         }
 
@@ -273,6 +287,14 @@ namespace Notitas
         private void More_Click(object sender, RoutedEventArgs e) => MorePopup.IsOpen = true;
         private void Pin_Click(object sender, RoutedEventArgs e) => Note.Topmost = !Note.Topmost;
 
+        private void Checklist_Click(object sender, RoutedEventArgs e)
+        {
+            MorePopup.IsOpen = false;
+            if (Note.Collapsed) Note.Collapsed = false;
+            BodyBox.Focus();
+            ToggleChecklistAtCaret();
+        }
+
         private void Collapse_Click(object sender, RoutedEventArgs e)
         {
             MorePopup.IsOpen = false;
@@ -303,6 +325,161 @@ namespace Notitas
             if (e.Key != Key.Enter) return;
             BodyBox.Focus();
             e.Handled = true;
+        }
+
+        private void BodyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            var mods = Keyboard.Modifiers;
+
+            if (mods == ModifierKeys.Control)
+            {
+                switch (e.Key)
+                {
+                    case Key.B: WrapSelection("**"); e.Handled = true; return;
+                    case Key.I: WrapSelection("*"); e.Handled = true; return;
+                    case Key.Return:
+                        if (ToggleCheckboxStateAtCaret()) { e.Handled = true; return; }
+                        break;
+                    case Key.OemPlus:
+                    case Key.Add:
+                        Note.FontSize += 1;
+                        e.Handled = true;
+                        return;
+                    case Key.OemMinus:
+                    case Key.Subtract:
+                        Note.FontSize -= 1;
+                        e.Handled = true;
+                        return;
+                    case Key.D0:
+                    case Key.NumPad0:
+                        Note.FontSize = Note.DefaultFontSize;
+                        e.Handled = true;
+                        return;
+                }
+            }
+            else if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.L)
+            {
+                ToggleChecklistAtCaret();
+                e.Handled = true;
+                return;
+            }
+            else if (mods == ModifierKeys.None && e.Key == Key.Return)
+            {
+                if (TryContinueListOnEnter()) { e.Handled = true; return; }
+            }
+        }
+
+        private void BodyBox_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+            var index = BodyBox.GetCharacterIndexFromPoint(e.GetPosition(BodyBox), false);
+            if (index < 0 || index >= BodyBox.Text.Length) return;
+
+            var text = BodyBox.Text;
+            foreach (Match match in UrlPattern.Matches(text))
+            {
+                if (index >= match.Index && index <= match.Index + match.Length)
+                {
+                    if (Uri.TryCreate(match.Value, UriKind.Absolute, out var uri)
+                        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                    {
+                        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+                        e.Handled = true;
+                    }
+                    break;
+                }
+            }
+        }
+
+        private void WrapSelection(string marker)
+        {
+            var start = BodyBox.SelectionStart;
+            var length = BodyBox.SelectionLength;
+            var selected = BodyBox.SelectedText;
+            var text = BodyBox.Text;
+            var replacement = marker + selected + marker;
+            BodyBox.Text = text.Substring(0, start) + replacement + text.Substring(start + length);
+            BodyBox.SelectionStart = length > 0 ? start + marker.Length : start + marker.Length;
+            BodyBox.SelectionLength = length;
+        }
+
+        private void ToggleChecklistAtCaret()
+        {
+            var text = BodyBox.Text;
+            var caret = BodyBox.CaretIndex;
+            var lineStart = text.LastIndexOf('\n', Math.Max(0, caret - 1)) + 1;
+            var lineEnd = text.IndexOf('\n', caret);
+            if (lineEnd < 0) lineEnd = text.Length;
+            var line = text.Substring(lineStart, lineEnd - lineStart);
+
+            string updated;
+            int delta;
+            if (line.StartsWith("- [ ] ") || line.StartsWith("- [x] ") || line.StartsWith("- [X] "))
+            {
+                updated = line.Substring(6);
+                delta = -6;
+            }
+            else if (line.StartsWith("- "))
+            {
+                updated = "- [ ] " + line.Substring(2);
+                delta = 4;
+            }
+            else
+            {
+                updated = "- [ ] " + line;
+                delta = 6;
+            }
+
+            BodyBox.Text = text.Substring(0, lineStart) + updated + text.Substring(lineEnd);
+            BodyBox.CaretIndex = Math.Max(lineStart, Math.Min(BodyBox.Text.Length, caret + delta));
+        }
+
+        private bool ToggleCheckboxStateAtCaret()
+        {
+            var text = BodyBox.Text;
+            var caret = BodyBox.CaretIndex;
+            var lineStart = text.LastIndexOf('\n', Math.Max(0, caret - 1)) + 1;
+            var lineEnd = text.IndexOf('\n', caret);
+            if (lineEnd < 0) lineEnd = text.Length;
+            var line = text.Substring(lineStart, lineEnd - lineStart);
+
+            string updated = null;
+            if (line.StartsWith("- [ ] ")) updated = "- [x] " + line.Substring(6);
+            else if (line.StartsWith("- [x] ") || line.StartsWith("- [X] ")) updated = "- [ ] " + line.Substring(6);
+            if (updated == null) return false;
+
+            BodyBox.Text = text.Substring(0, lineStart) + updated + text.Substring(lineEnd);
+            BodyBox.CaretIndex = Math.Min(BodyBox.Text.Length, caret);
+            return true;
+        }
+
+        private bool TryContinueListOnEnter()
+        {
+            if (BodyBox.SelectionLength > 0) return false;
+            var text = BodyBox.Text;
+            var caret = BodyBox.CaretIndex;
+            var lineStart = text.LastIndexOf('\n', Math.Max(0, caret - 1)) + 1;
+            var lineEnd = text.IndexOf('\n', caret);
+            if (lineEnd < 0) lineEnd = text.Length;
+            var line = text.Substring(lineStart, lineEnd - lineStart).TrimEnd('\r');
+
+            string prefix = null;
+            if (line.StartsWith("- [ ] ") || line.StartsWith("- [x] ") || line.StartsWith("- [X] ")) prefix = "- [ ] ";
+            else if (line.StartsWith("- ")) prefix = "- ";
+            if (prefix == null) return false;
+
+            // Pressing Enter on an empty bullet/checkbox exits list mode cleanly.
+            if (line.Length <= prefix.Length)
+            {
+                BodyBox.Text = text.Substring(0, lineStart) + text.Substring(lineEnd);
+                BodyBox.CaretIndex = lineStart;
+                return true;
+            }
+
+            var insert = Environment.NewLine + prefix;
+            BodyBox.Text = text.Substring(0, caret) + insert + text.Substring(caret);
+            BodyBox.CaretIndex = caret + insert.Length;
+            return true;
         }
 
         private void TagBox_PreviewKeyDown(object sender, KeyEventArgs e)

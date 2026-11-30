@@ -3,21 +3,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Configuración de Notitas"
         Icon="pack://application:,,,/Notitas;component/Assets/notitas.ico"
-        Width="500"
+        Width="520"
         SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Canvas}"
+        Background="{DynamicResource Canvas}"
         FontFamily="{StaticResource TextFont}"
         FontSize="13"
-        Foreground="{StaticResource Ink}"
+        Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True">
 
     <StackPanel Margin="20,18,20,18">
         <TextBlock Text="Carpeta de notas" FontWeight="SemiBold" Margin="0,0,0,4" />
-        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+        <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="Cada nota es un archivo Markdown. Para verlas en Obsidian, elige una carpeta dentro de tu bóveda: los tags y el texto aparecerán allí, y lo que edites en Obsidian vuelve a la nota." />
-        <Border Background="#FFFDF8" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,7" Margin="0,0,0,8">
+        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,7" Margin="0,0,0,8">
             <TextBlock x:Name="FolderLabel" TextTrimming="CharacterEllipsis" />
         </Border>
         <StackPanel Orientation="Horizontal">
@@ -26,29 +26,80 @@
             <Button x:Name="ResetButton" Style="{StaticResource GhostButton}" Content="Volver a la carpeta portable" Click="Reset_Click" />
         </StackPanel>
 
-        <TextBlock Text="Inicio" FontWeight="SemiBold" Margin="0,18,0,6" />
-        <CheckBox x:Name="AutostartBox" Content="Abrir Notitas al iniciar Windows" Click="Autostart_Click" />
+        <TextBlock Text="Apariencia" FontWeight="SemiBold" Margin="0,16,0,6" />
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <RadioButton x:Name="ThemeSystem" GroupName="Theme" Content="Sistema" Margin="0,0,14,0" Foreground="{DynamicResource Ink}" Click="Theme_Click" />
+                <RadioButton x:Name="ThemeLight" GroupName="Theme" Content="Claro" Margin="0,0,14,0" Foreground="{DynamicResource Ink}" Click="Theme_Click" />
+                <RadioButton x:Name="ThemeDark" GroupName="Theme" Content="Oscuro" Foreground="{DynamicResource Ink}" Click="Theme_Click" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="Color inicial:" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ItemsControl x:Name="DefaultSwatches">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="DefaultColor_Click" ToolTip="{Binding Name}" Cursor="Hand" Margin="0,0,4,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Dot"
+                                                Width="18"
+                                                Height="18"
+                                                CornerRadius="9"
+                                                Background="{Binding Band}"
+                                                BorderBrush="{DynamicResource CardBorder}"
+                                                BorderThickness="1.5" />
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Dot" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
 
-        <TextBlock Text="Atajos" FontWeight="SemiBold" Margin="0,18,0,6" />
+        <TextBlock Text="Inicio" FontWeight="SemiBold" Margin="0,10,0,6" />
+        <CheckBox x:Name="AutostartBox" Content="Abrir Notitas al iniciar Windows" Foreground="{DynamicResource Ink}" Click="Autostart_Click" />
+
+        <DockPanel Margin="0,16,0,6">
+            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Restablecer" Padding="8,2" FontSize="11.5" Click="ResetHotkeys_Click" />
+            <TextBlock Text="Atajos globales (clic para cambiar)" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="150" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition Height="22" />
-                <RowDefinition Height="22" />
-                <RowDefinition Height="22" />
-                <RowDefinition Height="22" />
+                <RowDefinition Height="30" />
+                <RowDefinition Height="30" />
+                <RowDefinition Height="30" />
+                <RowDefinition Height="30" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Ctrl+Alt+N" />
-            <TextBlock Grid.Column="1" Foreground="{StaticResource Muted}" Text="Nueva nota" />
-            <TextBlock Grid.Row="1" Text="Ctrl+Alt+K" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Foreground="{StaticResource Muted}" Text="Abrir el panel" />
-            <TextBlock Grid.Row="2" Text="Ctrl+Alt+F" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Foreground="{StaticResource Muted}" Text="Traer las notas al frente" />
-            <TextBlock Grid.Row="3" Text="Ctrl+Alt+D" />
-            <TextBlock Grid.Row="3" Grid.Column="1" Foreground="{StaticResource Muted}" Text="Despejar el escritorio o devolver las notas" />
+            <Button x:Name="HotkeyNewBtn" Style="{StaticResource GhostButton}" Padding="8,2" Margin="0,2,10,2" HorizontalContentAlignment="Left" Tag="new" Click="Hotkey_Click" PreviewKeyDown="Hotkey_KeyDown" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="Nueva nota" />
+
+            <Button x:Name="HotkeyPanelBtn" Grid.Row="1" Style="{StaticResource GhostButton}" Padding="8,2" Margin="0,2,10,2" HorizontalContentAlignment="Left" Tag="panel" Click="Hotkey_Click" PreviewKeyDown="Hotkey_KeyDown" />
+            <TextBlock Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="Abrir el panel" />
+
+            <Button x:Name="HotkeyFrontBtn" Grid.Row="2" Style="{StaticResource GhostButton}" Padding="8,2" Margin="0,2,10,2" HorizontalContentAlignment="Left" Tag="front" Click="Hotkey_Click" PreviewKeyDown="Hotkey_KeyDown" />
+            <TextBlock Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="Traer las notas al frente" />
+
+            <Button x:Name="HotkeyDesktopBtn" Grid.Row="3" Style="{StaticResource GhostButton}" Padding="8,2" Margin="0,2,10,2" HorizontalContentAlignment="Left" Tag="desktop" Click="Hotkey_Click" PreviewKeyDown="Hotkey_KeyDown" />
+            <TextBlock Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="Despejar el escritorio o devolver las notas" />
         </Grid>
 
         <Button Style="{StaticResource PrimaryButton}" Content="Listo" HorizontalAlignment="Right" Margin="0,16,0,0" Padding="18,6" IsDefault="True" IsCancel="True" Click="Done_Click" />

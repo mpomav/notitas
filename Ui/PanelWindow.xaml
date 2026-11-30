@@ -4,25 +4,25 @@
         xmlns:local="clr-namespace:Notitas"
         Title="Notitas"
         Icon="pack://application:,,,/Notitas;component/Assets/notitas.ico"
-        Width="900"
-        Height="580"
-        MinWidth="560"
-        MinHeight="360"
+        Width="920"
+        Height="600"
+        MinWidth="580"
+        MinHeight="380"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Canvas}"
+        Background="{DynamicResource Canvas}"
         FontFamily="{StaticResource TextFont}"
         FontSize="13"
-        Foreground="{StaticResource Ink}"
+        Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True"
         PreviewKeyDown="Window_PreviewKeyDown">
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="196" />
+            <ColumnDefinition Width="204" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+        <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
             <Grid Margin="12,14,12,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -31,7 +31,12 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Button Style="{StaticResource PrimaryButton}" Content="Nueva nota" Click="New_Click" Margin="0,0,0,12" ToolTip="Ctrl+Alt+N desde cualquier lugar" />
+                <Button Style="{StaticResource PrimaryButton}"
+                        Content="Nueva nota"
+                        Click="New_Click"
+                        Margin="0,0,0,12"
+                        ToolTip="Crear nueva nota (Ctrl+N)"
+                        AutomationProperties.Name="Nueva nota" />
 
                 <StackPanel Grid.Row="1">
                     <RadioButton x:Name="NavAll" Style="{StaticResource NavItem}" IsChecked="True" Checked="Nav_Checked">
@@ -46,14 +51,21 @@
                     <RadioButton x:Name="NavTrash" Style="{StaticResource NavItem}" Checked="Nav_Checked">
                         <TextBlock x:Name="TrashLabel" Text="Papelera" />
                     </RadioButton>
-                    <TextBlock Text="Tags" Foreground="{StaticResource Muted}" FontSize="12" Margin="10,14,0,4" />
+                    <TextBlock Text="Tags" Foreground="{DynamicResource Muted}" FontSize="12" Margin="10,14,0,4" />
                 </StackPanel>
 
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="TagsList" />
                 </ScrollViewer>
 
-                <Button Grid.Row="3" Style="{StaticResource GhostButton}" Content="Configuración" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,6" Click="Settings_Click" />
+                <Button Grid.Row="3"
+                        Style="{StaticResource GhostButton}"
+                        Content="Configuración"
+                        BorderThickness="0"
+                        HorizontalContentAlignment="Left"
+                        Padding="10,6"
+                        Click="Settings_Click"
+                        AutomationProperties.Name="Abrir configuración" />
             </Grid>
         </Border>
 
@@ -68,13 +80,24 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Background="#FFFDF8" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,6">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,6">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <TextBox x:Name="SearchBox" Style="{StaticResource PlainBox}" Tag="Buscar en títulos, texto y tags" TextChanged="Search_Changed" />
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox x:Name="SearchBox"
+                                 Style="{StaticResource PlainBox}"
+                                 Tag="Buscar (o #tag, color:mint, is:desktop)"
+                                 TextChanged="Search_Changed"
+                                 AutomationProperties.Name="Buscar notas" />
                     </DockPanel>
                 </Border>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                    <Button x:Name="EmptyTrashButton"
+                            Style="{StaticResource GhostButton}"
+                            Content="Vaciar papelera"
+                            Margin="0,0,6,0"
+                            Visibility="Collapsed"
+                            Click="EmptyTrash_Click"
+                            ToolTip="Elimina todas las notas de la papelera" />
                     <Button Style="{StaticResource GhostButton}" Content="Ordenar" Margin="0,0,6,0" Click="Arrange_Click" ToolTip="Acomoda en columnas las notas del escritorio" />
                     <Button Style="{StaticResource GhostButton}" Content="Por tag" Margin="0,0,6,0" Click="ArrangeByTag_Click" ToolTip="Una columna por cada tag" />
                     <Button x:Name="ClearButton" Style="{StaticResource GhostButton}" Content="Despejar escritorio" Click="Clear_Click" ToolTip="Guarda todas las notas aquí y limpia el escritorio" />
@@ -92,14 +115,16 @@
                         <DataTemplate>
                             <Border x:Name="Card"
                                     Background="{Binding Color, Converter={StaticResource PaperBrush}}"
+                                    BorderBrush="{DynamicResource CardBorder}"
+                                    BorderThickness="1"
                                     CornerRadius="9"
                                     Cursor="Hand"
                                     MouseLeftButtonUp="Card_Click">
                                 <Grid>
-                                    <StackPanel Margin="13,10,13,11">
-                                        <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+                                    <StackPanel Margin="13,10,13,10">
+                                        <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,0,14,3" />
                                         <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="152" />
-                                        <ItemsControl ItemsSource="{Binding Tags}" Margin="0,6,0,0">
+                                        <ItemsControl ItemsSource="{Binding Tags}" Margin="0,6,0,0" Visibility="{Binding HasTags, Converter={StaticResource BoolToVisible}}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <WrapPanel />
@@ -107,7 +132,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="{StaticResource Chip}" CornerRadius="8" Padding="7,1,7,2" Margin="0,2,4,0">
+                                                    <Border Background="{DynamicResource Chip}" CornerRadius="8" Padding="7,1,7,2" Margin="0,2,4,0">
                                                         <TextBlock FontSize="11.5">
                                                             <Run Text="#" /><Run Text="{Binding Mode=OneWay}" />
                                                         </TextBlock>
@@ -115,13 +140,17 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                        <TextBlock Text="{Binding RelativeUpdated}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Muted}"
+                                                   Margin="0,7,0,0" />
                                     </StackPanel>
 
                                     <Border x:Name="DesktopMark"
                                             Width="7"
                                             Height="7"
                                             CornerRadius="4"
-                                            Background="{StaticResource Ink}"
+                                            Background="{DynamicResource Ink}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Top"
                                             Margin="0,10,10,0"
@@ -131,14 +160,14 @@
                                     <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" Visibility="Collapsed">
                                         <Border Background="{Binding Color, Converter={StaticResource PaperBrush}}" CornerRadius="7">
                                             <StackPanel x:Name="LiveActions" Orientation="Horizontal">
-                                                <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="Sacar al escritorio o guardar" Click="Toggle_Click" />
-                                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Enviar a la papelera" Click="Trash_Click" />
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="Sacar al escritorio o guardar" AutomationProperties.Name="Sacar al escritorio o guardar" Click="Toggle_Click" />
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Enviar a la papelera" AutomationProperties.Name="Enviar a la papelera" Click="Trash_Click" />
                                             </StackPanel>
                                         </Border>
                                         <Border Background="{Binding Color, Converter={StaticResource PaperBrush}}" CornerRadius="7">
                                             <StackPanel x:Name="TrashActions" Orientation="Horizontal" Visibility="Collapsed">
-                                                <Button Style="{StaticResource IconButton}" Content="&#xE777;" ToolTip="Restaurar" Click="Restore_Click" />
-                                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Eliminar para siempre" Click="DeleteForever_Click" />
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE777;" ToolTip="Restaurar" AutomationProperties.Name="Restaurar nota" Click="Restore_Click" />
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Eliminar para siempre" AutomationProperties.Name="Eliminar para siempre" Click="DeleteForever_Click" />
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -164,8 +193,35 @@
                        Grid.Row="1"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
-                       Foreground="{StaticResource Muted}"
+                       Foreground="{DynamicResource Muted}"
                        Visibility="Collapsed" />
+
+            <!-- Undo toast for trashed notes -->
+            <Border x:Name="UndoBanner"
+                    Grid.Row="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,16"
+                    Padding="14,8"
+                    CornerRadius="8"
+                    Background="{DynamicResource Ink}"
+                    Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="UndoLabel"
+                               Foreground="{DynamicResource PrimaryFg}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0"
+                               Text="Nota enviada a la papelera" />
+                    <Button Content="Deshacer"
+                            Click="UndoTrash_Click"
+                            Cursor="Hand"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource PrimaryFg}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="4,0" />
+                </StackPanel>
+            </Border>
         </Grid>
 
         <Canvas x:Name="Confetti" Grid.ColumnSpan="2" IsHitTestVisible="False" ClipToBounds="True" />

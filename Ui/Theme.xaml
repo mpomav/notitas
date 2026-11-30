@@ -10,9 +10,15 @@
     <SolidColorBrush x:Key="Line" Color="#E2DCCF" />
     <SolidColorBrush x:Key="Canvas" Color="#FAF8F3" />
     <SolidColorBrush x:Key="Sidebar" Color="#F1EDE4" />
+    <SolidColorBrush x:Key="Surface" Color="#FFFDF8" />
     <SolidColorBrush x:Key="Selected" Color="#E4DDCE" />
     <SolidColorBrush x:Key="Hover" Color="#14000000" />
+    <SolidColorBrush x:Key="Pressed" Color="#26000000" />
     <SolidColorBrush x:Key="Chip" Color="#16000000" />
+    <SolidColorBrush x:Key="CardBorder" Color="#1A000000" />
+    <SolidColorBrush x:Key="PrimaryFg" Color="#FFFDF8" />
+    <SolidColorBrush x:Key="ScrollThumb" Color="#33000000" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#55000000" />
 
     <local:PaperBrushConverter x:Key="PaperBrush" />
     <BooleanToVisibilityConverter x:Key="BoolToVisible" />
@@ -30,10 +36,10 @@
                             <Thumb>
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Border x:Name="Bar" Margin="2,1" CornerRadius="2" Background="#33000000" />
+                                        <Border x:Name="Bar" Margin="2,1" CornerRadius="2" Background="{DynamicResource ScrollThumb}" />
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Bar" Property="Background" Value="#55000000" />
+                                                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource ScrollThumbHover}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -48,8 +54,8 @@
 
     <!-- Borderless text box; Tag holds the placeholder -->
     <Style x:Key="PlainBox" TargetType="TextBox">
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
-        <Setter Property="CaretBrush" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
         <Setter Property="SelectionBrush" Value="#553B82F6" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -62,7 +68,7 @@
                         <TextBlock x:Name="Hint"
                                    Margin="2,0,0,0"
                                    Text="{TemplateBinding Tag}"
-                                   Foreground="{StaticResource Ink}"
+                                   Foreground="{DynamicResource Ink}"
                                    Opacity="0.45"
                                    Visibility="Collapsed"
                                    IsHitTestVisible="False" />
@@ -82,7 +88,7 @@
     <Style x:Key="IconButton" TargetType="Button">
         <Setter Property="Width" Value="26" />
         <Setter Property="Height" Value="26" />
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Focusable" Value="False" />
@@ -95,10 +101,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="{StaticResource Hover}" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="#26000000" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Pressed}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -108,11 +114,11 @@
 
     <!-- Text button for panels and dialogs -->
     <Style x:Key="GhostButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="11,6" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -130,10 +136,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="{StaticResource Hover}" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Back" Property="BorderBrush" Value="{StaticResource Ink}" />
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Ink}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -142,9 +148,9 @@
     </Style>
 
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-        <Setter Property="Foreground" Value="#FFFDF8" />
-        <Setter Property="Background" Value="{StaticResource Ink}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryFg}" />
+        <Setter Property="Background" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -166,7 +172,7 @@
 
     <!-- Row in the panel sidebar -->
     <Style x:Key="NavItem" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -179,10 +185,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="{StaticResource Hover}" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="{StaticResource Selected}" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Selected}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -192,7 +198,7 @@
 
     <!-- Flat row inside a popup menu -->
     <Style x:Key="MenuRow" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="Focusable" Value="False" />
@@ -205,7 +211,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="{StaticResource Hover}" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -214,8 +220,8 @@
     </Style>
 
     <Style x:Key="PopupCard" TargetType="Border">
-        <Setter Property="Background" Value="#FFFDF8" />
-        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter Property="Background" Value="{DynamicResource Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="9" />
         <Setter Property="Padding" Value="6" />

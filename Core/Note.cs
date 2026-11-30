@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -10,6 +11,8 @@ namespace Notitas
     /// <summary>A note: content lives in its .md file, placement in layout.json.</summary>
     public sealed class Note : INotifyPropertyChanged
     {
+        public const double DefaultFontSize = 13.5;
+
         private string _title = "";
         private string _body = "";
         private string _color = Palette.DefaultKey;
@@ -19,6 +22,9 @@ namespace Notitas
         private bool _topmost;
         private bool _trashed;
         private bool _loading;
+        private double _opacity = 1.0;
+        private double _fontSize = DefaultFontSize;
+        private string _searchText;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -30,6 +36,7 @@ namespace Notitas
         public DateTime Updated { get; set; } = DateTime.Now;
         public string FilePath { get; set; }
         public DateTime LastWriteUtc { get; set; }
+        public string LastSyncedHash { get; set; }
         public bool Dirty { get; set; }
 
         /// <summary>Title as of the last read or write; the file is only renamed when this differs.</summary>
@@ -43,10 +50,27 @@ namespace Notitas
         public int? X { get; set; }
         public int? Y { get; set; }
 
+        public double Opacity
+        {
+            get => _opacity;
+            set => SetLayout(ref _opacity, Clamp(value, 0.35, 1.0));
+        }
+
+        public double FontSize
+        {
+            get => _fontSize;
+            set => SetLayout(ref _fontSize, Clamp(value, 10.0, 24.0));
+        }
+
         public string Title
         {
             get => _title;
-            set { if (SetContent(ref _title, value ?? "")) Notify(nameof(DisplayTitle)); }
+            set
+            {
+                if (!SetContent(ref _title, value ?? "")) return;
+                _searchText = null;
+                Notify(nameof(DisplayTitle));
+            }
         }
 
         public string Body
@@ -55,6 +79,7 @@ namespace Notitas
             set
             {
                 if (!SetContent(ref _body, value ?? "")) return;
+                _searchText = null;
                 Notify(nameof(DisplayTitle));
                 Notify(nameof(Preview));
             }
@@ -69,9 +94,10 @@ namespace Notitas
         public IReadOnlyList<string> Tags
         {
             get => _tags;
-            private set { _tags = value; Notify(); }
+            private set { _tags = value; _searchText = null; Notify(); Notify(nameof(HasTags)); }
         }
 
+        public bool HasTags => _tags.Count > 0;
         public bool OnDesktop { get => _onDesktop; set => SetLayout(ref _onDesktop, value); }
         public bool Collapsed { get => _collapsed; set => SetLayout(ref _collapsed, value); }
         public bool Topmost { get => _topmost; set => SetLayout(ref _topmost, value); }
@@ -90,6 +116,22 @@ namespace Notitas
         }
 
         public string Preview => _body.Length > 500 ? _body.Substring(0, 500).TrimEnd() + "…" : _body.TrimEnd();
+
+        /// <summary>Cached accent-folded concatenation of title, body and tags for fast filtering.</summary>
+        public string SearchText
+        {
+            get
+            {
+                if (_searchText != null) return _searchText;
+                var sb = new StringBuilder(_title.Length + _body.Length + 32);
+                sb.Append(_title).Append('\n').Append(_body);
+                foreach (var tag in _tags) sb.Append('\n').Append(tag);
+                _searchText = Fold(sb.ToString());
+                return _searchText;
+            }
+        }
+
+        public string RelativeUpdated => FormatRelative(Updated, DateTime.Now);
 
         public bool AddTag(string raw)
         {
@@ -117,6 +159,30 @@ namespace Notitas
             return clean.ToString().Trim('/');
         }
 
+        /// <summary>Lower-cases and drops accents, so "cafe" finds "café".</summary>
+        public static string Fold(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var decomposed = text.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(decomposed.Length);
+            foreach (var c in decomposed)
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+            return sb.ToString();
+        }
+
+        public static string FormatRelative(DateTime when, DateTime now)
+        {
+            var span = now - when;
+            if (span.TotalSeconds < 60) return "ahora";
+            if (span.TotalMinutes < 60) return "hace " + (int)span.TotalMinutes + " min";
+            if (span.TotalHours < 24 && when.Date == now.Date) return "hace " + (int)span.TotalHours + " h";
+            if (when.Date == now.Date.AddDays(-1)) return "ayer";
+            if (span.TotalDays < 7) return "hace " + (int)span.TotalDays + " d";
+            return when.Year == now.Year
+                ? when.ToString("d MMM", CultureInfo.CurrentCulture)
+                : when.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+        }
+
         /// <summary>Applies values read from disk without marking the note dirty.</summary>
         public void ApplyLoaded(string title, string body, string color, IEnumerable<string> tags,
                                 DateTime created, DateTime updated, List<string> extra)
@@ -130,7 +196,9 @@ namespace Notitas
             Created = created;
             Updated = updated;
             ExtraFrontmatter = extra;
+            _searchText = null;
             _loading = false;
+            Notify(nameof(RelativeUpdated));
         }
 
         public void TouchLayout() => Touched?.Invoke(this);
@@ -157,10 +225,14 @@ namespace Notitas
             if (_loading) return;
             Dirty = true;
             Updated = DateTime.Now;
+            Notify(nameof(RelativeUpdated));
             Touched?.Invoke(this);
         }
 
         private void Notify([CallerMemberName] string name = null) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        private static double Clamp(double value, double min, double max) =>
+            value < min ? min : (value > max ? max : value);
     }
 }

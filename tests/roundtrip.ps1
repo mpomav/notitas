@@ -1,4 +1,4 @@
-# Checks the Markdown format against the compiled exe. Run with Windows PowerShell 5.1:
+﻿# Checks the Markdown format against the compiled exe. Run with Windows PowerShell 5.1:
 #   powershell -ExecutionPolicy Bypass -File tests\roundtrip.ps1
 $exe = Join-Path $PSScriptRoot '..\dist\Notitas.exe'
 $asm = [Reflection.Assembly]::LoadFile((Resolve-Path $exe).Path)
@@ -51,5 +51,17 @@ $n.Title = 'CON'
 Check 'reserved device name' (BaseName $n) 'Nota CON'
 $n.Title = '..'
 Check 'dots only falls back' ((BaseName $n) -like 'Nota 20*') 'True'
+$n.Title = 'CON.secret'
+Check 'reserved prefix before dot' (BaseName $n) 'Nota CON.secret'
+$n.Title = "safe$([char]0x202E)exe"
+Check 'bidi override stripped from filename' (BaseName $n) 'safeexe'
+
+$n = [Activator]::CreateInstance($noteType)
+$n.Id = "abc`nevil: true"
+$n.Title = 'T'
+$n.ExtraFrontmatter.Add('---')
+$out = Serialize $n
+Check 'yaml injection in id blocked' ($out -match '(?m)^evil:') 'False'
+Check 'extra frontmatter delimiter stripped' (($out -split "`n" | Where-Object { $_ -eq '---' }).Count) 2
 
 if ($script:failed) { "$script:failed failed"; exit 1 } else { 'all passed' }

@@ -101,9 +101,18 @@ namespace Notitas.Tests
             Check("rename follows title", File.Exists(Path.Combine(_app.Store.Folder, "Compras.md")), true);
             Check("old name gone", File.Exists(path), false);
 
-            // Color
+            // Color, opacity, font size and theme switching
             note.Color = "mint";
             Check("color applied", ((SolidColorBrush)window.Background).Color, Palette.Get("mint").Paper.Color);
+            note.Opacity = 0.85;
+            note.FontSize = 15;
+            Check("opacity applied", window.Opacity, 0.85);
+            Check("font size applied", Find<TextBox>(window, "BodyBox").FontSize, 15d);
+            _app.SetTheme("dark");
+            Check("dark theme applied", Palette.IsDark, true);
+            Check("dark note color updated", ((SolidColorBrush)window.Background).Color, Palette.Get("mint").Paper.Color);
+            _app.SetTheme("light");
+            Check("light theme restored", Palette.IsDark, false);
 
             // Collapse
             var expanded = window.ActualHeight;
@@ -223,6 +232,9 @@ namespace Notitas.Tests
             await Wait(50);
             var withCafe = _app.Store.Notes.Count(n => n.Body.ToLowerInvariant().Contains("café"));
             Check("search ignores accents", cards.Items.Count, withCafe);
+            Find<TextBox>(panel, "SearchBox").Text = "color:mint";
+            await Wait(50);
+            Check("search color operator works", cards.Items.Cast<Note>().All(n => n.Color == "mint") && cards.Items.Count > 0, true);
             Find<TextBox>(panel, "SearchBox").Text = "";
             _app.OpenPanel("casa-nueva");
             await Wait(50);
@@ -304,6 +316,8 @@ namespace Notitas.Tests
             Check("keeps collapsed", note.Collapsed, true);
             Check("keeps topmost", WindowOf(note).Topmost, true);
             Check("keeps color", note.Color, "mint");
+            Check("keeps opacity", note.Opacity, 0.85);
+            Check("keeps font size", note.FontSize, 15d);
             Check("keeps position", WindowOf(note).Bounds.Left, note.X);
             Check("no second welcome", _app.Store.Notes.Count(n => n.Title.StartsWith("Hola")), 1);
             Check("expanded height kept", note.Height > 100, true);
